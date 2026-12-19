@@ -116,6 +116,9 @@ export default defineConfig(() => {
     optimizeDeps: {
       include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
     },
+    build: {
+      sourcemap: false,
+    },
     resolve: {
       dedupe: ['react', 'react-dom'],
       alias: {

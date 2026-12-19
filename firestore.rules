@@ -260,6 +260,7 @@ service cloud.firestore {
             (incoming().diff(existing()).affectedKeys().hasOnly([
               'logoutTime',
               'workingMinutes',
+              'overtimeMinutes',
               'logoutSource',
               'updatedAt'
             ])) ||
