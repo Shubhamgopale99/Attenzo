@@ -1,0 +1,8 @@
+{
+  "name": "Daymark Attendance",
+  "description": "Attenzo — Smart Attendance. Simplified. A corporate daily attendance app that captures check-ins on login, tracks working hours and overtime, sends smart reminders, and exports executive-ready Excel and PDF summaries.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

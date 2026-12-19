@@ -1,0 +1,202 @@
+{
+  "entities": {
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Owner-scoped user profile, daily auto-capture, auto-logout, and reminder preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name shown on reports."
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "User email address."
+        },
+        "defaultStatus": {
+          "type": "string",
+          "enum": ["Present", "WFH"],
+          "maxLength": 20,
+          "description": "Default attendance status applied during daily first-open auto-capture."
+        },
+        "autoCaptureEnabled": {
+          "type": "boolean",
+          "description": "Whether the app automatically records login attendance on first daily open."
+        },
+        "autoLogoutEnabled": {
+          "type": "boolean",
+          "description": "Whether the app automatically records logout when the laptop switches off or closes."
+        },
+        "skipWeekends": {
+          "type": "boolean",
+          "description": "Whether automatic daily capture skips Saturdays and Sundays."
+        },
+        "workStartTarget": {
+          "type": "string",
+          "maxLength": 5,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "description": "Target daily start time in HH:MM 24-hour format."
+        },
+        "morningReminderTime": {
+          "type": "string",
+          "maxLength": 5,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "description": "Daily morning attendance notification time (default 10:00)."
+        },
+        "eveningReminderTime": {
+          "type": "string",
+          "maxLength": 5,
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+          "description": "Daily evening logout notification time (default 18:00)."
+        },
+        "notificationsEnabled": {
+          "type": "boolean",
+          "description": "Whether daily 10:00 AM and 6:00 PM reminders are active."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when settings were created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when settings were last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "defaultStatus",
+        "autoCaptureEnabled",
+        "skipWeekends",
+        "workStartTarget",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AttendanceRecord": {
+      "title": "AttendanceRecord",
+      "description": "Daily login, logout, working hours, and attendance status entry for a specific calendar date.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Local calendar date in YYYY-MM-DD format."
+        },
+        "year": {
+          "type": "integer",
+          "description": "Calendar year (2000-2100)."
+        },
+        "month": {
+          "type": "integer",
+          "description": "Calendar month (1-12)."
+        },
+        "quarter": {
+          "type": "integer",
+          "description": "Calendar quarter (1-4)."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Present", "WFH", "On Leave", "Absent", "Half Day", "Holiday"],
+          "maxLength": 20,
+          "description": "Attendance status for the date."
+        },
+        "loginTime": {
+          "type": "string",
+          "maxLength": 5,
+          "pattern": "^(--:--|([01]\\d|2[0-3]):[0-5]\\d)$",
+          "description": "First daily check-in time in HH:MM or --:-- when not applicable."
+        },
+        "logoutTime": {
+          "type": "string",
+          "maxLength": 5,
+          "pattern": "^(--:--|([01]\\d|2[0-3]):[0-5]\\d)$",
+          "description": "Daily logout time in HH:MM or --:-- when pending/not applicable."
+        },
+        "workingMinutes": {
+          "type": "integer",
+          "description": "Total regular shift working duration in minutes (0 to 1440)."
+        },
+        "overtimeMinutes": {
+          "type": "integer",
+          "description": "Additional overtime working duration in minutes (0 to 1440)."
+        },
+        "logoutSource": {
+          "type": "string",
+          "enum": ["auto", "manual", "pending"],
+          "maxLength": 10,
+          "description": "Whether logout was auto-recorded on switch-off, manually triggered, or still pending."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["auto", "manual"],
+          "maxLength": 10,
+          "description": "Whether the entry was auto-captured at first login or set manually."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 240,
+          "description": "Optional context note for the attendance entry."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when record was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "date",
+        "year",
+        "month",
+        "quarter",
+        "status",
+        "loginTime",
+        "source",
+        "note",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserSettings"
+      },
+      "description": "Private user settings and daily automation preferences."
+    },
+    "/users/{userId}/attendance/{dateId}": {
+      "schema": {
+        "$ref": "#/entities/AttendanceRecord"
+      },
+      "description": "Daily attendance records keyed by YYYY-MM-DD."
+    }
+  }
+}

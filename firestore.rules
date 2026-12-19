@@ -1,0 +1,283 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core identity and path validation helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateId(id) {
+      return id is string && id.size() == 10 && id.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    // UserSettings validation blueprint
+    function isValidUserSettings(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'defaultStatus',
+          'autoCaptureEnabled',
+          'skipWeekends',
+          'workStartTarget',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'defaultStatus',
+          'autoCaptureEnabled',
+          'autoLogoutEnabled',
+          'skipWeekends',
+          'workStartTarget',
+          'morningReminderTime',
+          'eveningReminderTime',
+          'notificationsEnabled',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.uid is string &&
+        data.uid.size() >= 1 &&
+        data.uid.size() <= 128 &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 100 &&
+        data.email is string &&
+        data.email.size() <= 160 &&
+        data.defaultStatus is string &&
+        data.defaultStatus.size() <= 20 &&
+        data.defaultStatus in ['Present', 'WFH'] &&
+        data.autoCaptureEnabled is bool &&
+        (!('autoLogoutEnabled' in data) || data.autoLogoutEnabled is bool) &&
+        data.skipWeekends is bool &&
+        data.workStartTarget is string &&
+        data.workStartTarget.size() == 5 &&
+        data.workStartTarget.matches('^([01]\\d|2[0-3]):[0-5]\\d$') &&
+        (!('morningReminderTime' in data) || (
+          data.morningReminderTime is string &&
+          data.morningReminderTime.size() == 5 &&
+          data.morningReminderTime.matches('^([01]\\d|2[0-3]):[0-5]\\d$')
+        )) &&
+        (!('eveningReminderTime' in data) || (
+          data.eveningReminderTime is string &&
+          data.eveningReminderTime.size() == 5 &&
+          data.eveningReminderTime.matches('^([01]\\d|2[0-3]):[0-5]\\d$')
+        )) &&
+        (!('notificationsEnabled' in data) || data.notificationsEnabled is bool) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // AttendanceRecord validation blueprint
+    function isValidAttendanceRecord(data, userId, dateId) {
+      return data.keys().hasAll([
+          'uid',
+          'date',
+          'year',
+          'month',
+          'quarter',
+          'status',
+          'loginTime',
+          'source',
+          'note',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'date',
+          'year',
+          'month',
+          'quarter',
+          'status',
+          'loginTime',
+          'logoutTime',
+          'workingMinutes',
+          'overtimeMinutes',
+          'logoutSource',
+          'source',
+          'note',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.uid is string &&
+        data.uid.size() >= 1 &&
+        data.uid.size() <= 128 &&
+        data.uid == userId &&
+        data.uid == request.auth.uid &&
+        data.date is string &&
+        data.date.size() == 10 &&
+        data.date == dateId &&
+        data.date.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        data.year is int &&
+        data.year >= 2000 &&
+        data.year <= 2100 &&
+        data.month is int &&
+        data.month >= 1 &&
+        data.month <= 12 &&
+        data.quarter is int &&
+        data.quarter >= 1 &&
+        data.quarter <= 4 &&
+        data.status is string &&
+        data.status.size() <= 20 &&
+        data.status in ['Present', 'WFH', 'On Leave', 'Absent', 'Half Day', 'Holiday'] &&
+        data.loginTime is string &&
+        data.loginTime.size() == 5 &&
+        data.loginTime.matches('^(--:--|([01]\\d|2[0-3]):[0-5]\\d)$') &&
+        (!('logoutTime' in data) || (
+          data.logoutTime is string &&
+          data.logoutTime.size() == 5 &&
+          data.logoutTime.matches('^(--:--|([01]\\d|2[0-3]):[0-5]\\d)$')
+        )) &&
+        (!('workingMinutes' in data) || (
+          data.workingMinutes is int &&
+          data.workingMinutes >= 0 &&
+          data.workingMinutes <= 1440
+        )) &&
+        (!('overtimeMinutes' in data) || (
+          data.overtimeMinutes is int &&
+          data.overtimeMinutes >= 0 &&
+          data.overtimeMinutes <= 1440
+        )) &&
+        (!('logoutSource' in data) || (
+          data.logoutSource is string &&
+          data.logoutSource.size() <= 10 &&
+          data.logoutSource in ['auto', 'manual', 'pending']
+        )) &&
+        data.source is string &&
+        data.source.size() <= 10 &&
+        data.source in ['auto', 'manual'] &&
+        data.note is string &&
+        data.note.size() <= 240 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserSettings(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserSettings(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'email',
+          'defaultStatus',
+          'autoCaptureEnabled',
+          'autoLogoutEnabled',
+          'skipWeekends',
+          'workStartTarget',
+          'morningReminderTime',
+          'eveningReminderTime',
+          'notificationsEnabled',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+
+      match /attendance/{dateId} {
+        allow get: if isValidId(userId) &&
+          isValidDateId(dateId) &&
+          isOwner(userId) &&
+          (resource == null || existing().uid == request.auth.uid);
+
+        allow list: if isOwner(userId) &&
+          existing().uid == request.auth.uid;
+
+        allow create: if isValidId(userId) &&
+          isValidDateId(dateId) &&
+          isOwner(userId) &&
+          isValidAttendanceRecord(incoming(), userId, dateId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isValidId(userId) &&
+          isValidDateId(dateId) &&
+          isOwner(userId) &&
+          isValidAttendanceRecord(incoming(), userId, dateId) &&
+          incoming().uid == existing().uid &&
+          incoming().date == existing().date &&
+          incoming().year == existing().year &&
+          incoming().month == existing().month &&
+          incoming().quarter == existing().quarter &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            (incoming().source == 'manual' &&
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status',
+                'loginTime',
+                'logoutTime',
+                'workingMinutes',
+                'overtimeMinutes',
+                'logoutSource',
+                'source',
+                'note',
+                'updatedAt'
+              ])) ||
+            (incoming().diff(existing()).affectedKeys().hasOnly([
+              'logoutTime',
+              'workingMinutes',
+              'logoutSource',
+              'updatedAt'
+            ])) ||
+            (incoming().diff(existing()).affectedKeys().hasOnly([
+              'overtimeMinutes',
+              'updatedAt'
+            ])) ||
+            (incoming().diff(existing()).affectedKeys().hasOnly([
+              'note',
+              'updatedAt'
+            ]))
+          );
+
+        allow delete: if isValidId(userId) &&
+          isValidDateId(dateId) &&
+          isOwner(userId) &&
+          (resource == null || existing().uid == request.auth.uid);
+      }
+    }
+  }
+}
